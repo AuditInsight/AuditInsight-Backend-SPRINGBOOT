@@ -26,4 +26,6 @@ public class SignatureRequestResponse {
     private boolean guest;
     private String guestEmail;
     private LocalDateTime expiresAt;
+    // Whether the caller may cancel this request (they sent it, or they own the organisation). Set in lists.
+    private boolean cancellable;
 }

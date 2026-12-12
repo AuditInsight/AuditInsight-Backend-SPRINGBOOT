@@ -486,6 +486,8 @@ public class SignatureService {
                                         .map(r -> toResponse(r, ev.getDocumentName())).collectList())
                                 .map(t -> {
                                     Long me = ctx.user().getId();
+                                    boolean owner = ctx.role() == Role.CLIENT;
+                                    t.getT2().forEach(r -> r.setCancellable(owner || me.equals(r.getRequestedBy())));
                                     boolean signedByMe = t.getT1().stream().anyMatch(s -> me.equals(s.getSignerId()));
                                     SignatureRequestResponse mine = t.getT2().stream()
                                             .filter(r -> me.equals(r.getRequestedUserId()))
