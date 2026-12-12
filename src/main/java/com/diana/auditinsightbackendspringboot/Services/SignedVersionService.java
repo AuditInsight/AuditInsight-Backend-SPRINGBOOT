@@ -160,12 +160,33 @@ public class SignedVersionService {
                         .filter(ctx -> signingMode.isPlaceable(ev))
                         .switchIfEmpty(Mono.error(new InvalidRecord("This document is signed with a signature "
                                 + "certificate, so a signature can't be placed on its pages")))
-                        .flatMap(ctx -> signatureRepo.countByEvidenceId(ev.getId())
-                                .defaultIfEmpty(0L)
-                                .flatMap(count -> count > 0
-                                        ? currentVersion(ev, ctx.user().getId())
-                                        : signedDocumentService.baseDocument(ev).map(bytes -> new ServedVersion(
-                                                null, 0, sha256Hex(bytes), ev.getDocumentName(), bytes)))));
+                        .flatMap(ctx -> baseFor(ev, ctx.user().getId())));
+    }
+
+    /**
+     * The document a guest places their signature on. The caller (guest signing) has already checked the guest's
+     * link and the organisation's access.
+     */
+    public Mono<ServedVersion> signingBaseForGuest(Evidence ev) {
+        if (!signingMode.isPlaceable(ev)) {
+            return Mono.error(new InvalidRecord("This document is signed with a signature certificate, so a "
+                    + "signature can't be placed on its pages"));
+        }
+        return baseFor(ev, null);
+    }
+
+    /** The current signed copy for a guest who has signed it (access already checked by the caller). */
+    public Mono<ServedVersion> signedCopyForGuest(Evidence ev) {
+        return currentVersion(ev, null);
+    }
+
+    private Mono<ServedVersion> baseFor(Evidence ev, Long actorId) {
+        return signatureRepo.countByEvidenceId(ev.getId())
+                .defaultIfEmpty(0L)
+                .flatMap(count -> count > 0
+                        ? currentVersion(ev, actorId)
+                        : signedDocumentService.baseDocument(ev).map(bytes -> new ServedVersion(
+                                null, 0, sha256Hex(bytes), ev.getDocumentName(), bytes)));
     }
 
     /**
