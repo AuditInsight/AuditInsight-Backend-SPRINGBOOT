@@ -48,4 +48,21 @@ public class SignatureRequest {
 
     @Column("responded_at")
     private LocalDateTime respondedAt;
+
+    // ── Guest requests (someone outside the organisation, no account) ──
+    /** Where the signing link was sent. Null for requests to members. */
+    @Column("guest_email")
+    private String guestEmail;
+
+    /** SHA-256 of the link's secret token; the token itself is only in the email. */
+    @Column("guest_token_hash")
+    private String guestTokenHash;
+
+    /** When the guest link stops working. */
+    @Column("expires_at")
+    private LocalDateTime expiresAt;
+
+    public boolean isGuest() {
+        return guestEmail != null;
+    }
 }
