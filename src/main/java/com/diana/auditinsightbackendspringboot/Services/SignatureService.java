@@ -237,6 +237,41 @@ public class SignatureService {
                 .map(this::toResponse);
     }
 
+    /**
+     * Saves a guest's signature for their (already checked, still pending) request and marks the request SIGNED.
+     * The signer is identified by the email the link was sent to; there is no user account.
+     */
+    Mono<SignatureResponse> persistGuestSignature(Evidence ev, SignatureRequest req, String fullName, String title,
+                                                  String typedName, String image,
+                                                  List<SignaturePlacementRequest> placements, String baseSha256,
+                                                  RequestMeta meta) {
+        LocalDateTime now = LocalDateTime.now();
+        EvidenceSignature s = new EvidenceSignature();
+        s.setEvidenceId(ev.getId());
+        s.setOrganisationId(ev.getOrganisationId());
+        s.setSignerId(null);
+        s.setSignerEmail(req.getGuestEmail());
+        s.setSignerName(fullName != null ? fullName : req.getRequestedUserName());
+        s.setSignerTitle(title);
+        s.setTypedName(typedName);
+        s.setSignatureImage(image);
+        s.setSignedAt(now);
+        s.setRequestId(req.getId());
+        s.setBaseSha256(baseSha256);
+        s.setSignerIp(meta.ip());
+        s.setSignerUserAgent(meta.userAgent());
+        return signatureRepo.save(s)
+                .flatMap(saved -> savePlacements(saved.getId(), placements, now).thenReturn(saved))
+                .flatMap(saved -> {
+                    req.setStatus(SignatureRequestStatus.SIGNED);
+                    req.setRespondedAt(now);
+                    return requestRepo.save(req).thenReturn(saved);
+                })
+                .onErrorMap(DataIntegrityViolationException.class,
+                        e -> new InvalidRecord("You have already signed this document"))
+                .map(this::toResponse);
+    }
+
     private Mono<Void> savePlacements(UUID signatureId, List<SignaturePlacementRequest> placements, LocalDateTime now) {
         if (placements.isEmpty()) return Mono.empty();
         return placementRepo.saveAll(placements.stream().map(p -> {
