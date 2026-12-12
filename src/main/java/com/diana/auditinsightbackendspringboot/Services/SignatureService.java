@@ -373,7 +373,7 @@ public class SignatureService {
                 .flatMap(user -> requestRepo.findById(requestId)
                         .switchIfEmpty(Mono.error(new InvalidRecord("Signature request not found")))
                         .flatMap(req -> {
-                            if (!req.getRequestedUserId().equals(user.getId())) {
+                            if (!user.getId().equals(req.getRequestedUserId())) {
                                 return Mono.error(new ForbiddenException("This signature request is not addressed to you"));
                             }
                             if (req.getStatus() != SignatureRequestStatus.PENDING) {
