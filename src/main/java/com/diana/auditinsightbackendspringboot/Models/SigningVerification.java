@@ -40,4 +40,8 @@ public class SigningVerification {
 
     @Column("created_at")
     private LocalDateTime createdAt;
+
+    /** Set instead of userId for a guest's code: the guest request whose link was opened. */
+    @Column("signature_request_id")
+    private UUID signatureRequestId;
 }
