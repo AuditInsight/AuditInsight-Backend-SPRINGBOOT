@@ -17,6 +17,12 @@ public interface SigningVerificationRepository extends ReactiveCrudRepository<Si
     /** Codes sent to the user since the given time, across all documents (limits email volume). */
     Mono<Long> countByUserIdAndCreatedAtAfter(Long userId, LocalDateTime since);
 
+    /** The newest code sent for a guest request; only that one can be used. */
+    Mono<SigningVerification> findFirstBySignatureRequestIdOrderByCreatedAtDesc(UUID signatureRequestId);
+
+    /** Codes sent for a guest request since the given time (limits email volume). */
+    Mono<Long> countBySignatureRequestIdAndCreatedAtAfter(UUID signatureRequestId, LocalDateTime since);
+
     @Modifying
     @Query("UPDATE signing_verifications SET attempts = attempts + 1 WHERE id = :id")
     Mono<Integer> incrementAttempts(UUID id);
