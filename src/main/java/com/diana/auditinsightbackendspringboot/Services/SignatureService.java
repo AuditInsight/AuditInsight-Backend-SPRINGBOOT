@@ -204,6 +204,7 @@ public class SignatureService {
                     s.setEvidenceId(ev.getId());
                     s.setOrganisationId(ev.getOrganisationId());
                     s.setSignerId(user.getId());
+                    s.setSignerEmail(user.getUsername());
                     s.setSignerName(fullName != null ? fullName : user.getFullName());
                     s.setSignerTitle(title);
                     s.setTypedName(typedName);
