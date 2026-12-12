@@ -10,6 +10,7 @@ import com.diana.auditinsightbackendspringboot.DTOs.SignatureResponse;
 import com.diana.auditinsightbackendspringboot.DTOs.SignaturePlacementRequest;
 import com.diana.auditinsightbackendspringboot.Enum.AuditEventType;
 import com.diana.auditinsightbackendspringboot.Enum.MemberStatus;
+import com.diana.auditinsightbackendspringboot.Enum.Role;
 import com.diana.auditinsightbackendspringboot.Enum.SignatureRequestStatus;
 import com.diana.auditinsightbackendspringboot.Exceptions.Custom.ForbiddenException;
 import com.diana.auditinsightbackendspringboot.Exceptions.Custom.InvalidRecord;
@@ -494,6 +495,41 @@ public class SignatureService {
                                     .flatMap(ev -> auditTrail.record(ev, AuditEventType.SIGNATURE_DECLINED, user, meta,
                                             AuditTrailService.Detail.text("Declined the request from "
                                                     + saved.getRequestedByName())))
+                                    .thenReturn(saved));
+                        }))
+                .flatMap(saved -> evidenceRepo.findById(saved.getEvidenceId())
+                        .map(Evidence::getDocumentName)
+                        .defaultIfEmpty("Document")
+                        .map(name -> toResponse(saved, name)));
+    }
+
+    // ── Cancel (withdraw a request that hasn't been answered) ───────────────────────
+
+    /**
+     * Withdraws a pending request. The member who sent it or the organisation owner may do this; a guest's link
+     * stops working at once.
+     */
+    public Mono<SignatureRequestResponse> cancel(String email, UUID requestId, RequestMeta meta) {
+        return requestRepo.findById(requestId)
+                .switchIfEmpty(Mono.error(new InvalidRecord("Signature request not found")))
+                .flatMap(req -> orgAccessService.resolveActiveMember(req.getOrganisationId(), email)
+                        .flatMap(ctx -> {
+                            boolean sender = ctx.user().getId().equals(req.getRequestedBy());
+                            if (!sender && ctx.role() != Role.CLIENT) {
+                                return Mono.<SignatureRequest>error(new ForbiddenException(
+                                        "Only the person who sent this request or the organisation owner can cancel it"));
+                            }
+                            if (req.getStatus() != SignatureRequestStatus.PENDING) {
+                                return Mono.<SignatureRequest>error(new InvalidRecord(
+                                        "This request has already been " + req.getStatus().name().toLowerCase()));
+                            }
+                            req.setStatus(SignatureRequestStatus.CANCELLED);
+                            req.setRespondedAt(LocalDateTime.now());
+                            String who = req.isGuest() ? req.getGuestEmail() : req.getRequestedUserName();
+                            return requestRepo.save(req).flatMap(saved -> evidenceRepo.findById(saved.getEvidenceId())
+                                    .flatMap(ev -> auditTrail.record(ev, AuditEventType.SIGNATURE_REQUEST_CANCELLED,
+                                            ctx.user(), meta, AuditTrailService.Detail.text(
+                                                    "Cancelled the signature request to " + who)))
                                     .thenReturn(saved));
                         }))
                 .flatMap(saved -> evidenceRepo.findById(saved.getEvidenceId())

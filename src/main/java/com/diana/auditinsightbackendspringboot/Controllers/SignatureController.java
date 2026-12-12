@@ -88,9 +88,11 @@ public class SignatureController {
     }
 
     @PostMapping("/evidence/{evidenceId}/signature-requests")
-    @Operation(summary = "Ask members to sign a document",
+    @Operation(summary = "Ask members or outside people to sign a document",
             description = "Creates a pending signature request for each selected active member of the organisation. " +
-                    "Requests are optional nudges; those members (and anyone else) can still sign without one.")
+                    "Requests are optional nudges; those members (and anyone else) can still sign without one. " +
+                    "People outside the organisation go in guests: each gets a private signing link by email that " +
+                    "works for 14 days and needs no account.")
     public Mono<ResponseEntity<List<SignatureRequestResponse>>> request(
             Authentication auth,
             @PathVariable UUID evidenceId,
@@ -170,5 +172,16 @@ public class SignatureController {
             @PathVariable UUID requestId,
             ServerHttpRequest request) {
         return signatureService.decline(auth.getName(), requestId, RequestMeta.from(request)).map(ResponseEntity::ok);
+    }
+
+    @PostMapping("/signature-requests/{requestId}/cancel")
+    @Operation(summary = "Cancel a signature request",
+            description = "Withdraws a pending request, for example a guest link sent to the wrong address. The member "
+                    + "who sent it or the organisation owner can cancel; a guest's link stops working immediately.")
+    public Mono<ResponseEntity<SignatureRequestResponse>> cancel(
+            Authentication auth,
+            @PathVariable UUID requestId,
+            ServerHttpRequest request) {
+        return signatureService.cancel(auth.getName(), requestId, RequestMeta.from(request)).map(ResponseEntity::ok);
     }
 }
