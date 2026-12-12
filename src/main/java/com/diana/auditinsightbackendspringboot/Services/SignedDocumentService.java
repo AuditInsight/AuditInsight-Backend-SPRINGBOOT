@@ -217,10 +217,24 @@ public class SignedDocumentService {
     private Mono<List<Signer>> loadSigners(UUID evidenceId) {
         return signatureRepo.findAllByEvidenceIdOrderBySignedAtAsc(evidenceId)
                 .concatMap(s -> Mono.zip(
-                        userRepo.findById(s.getSignerId()).map(u -> u.getUsername()).defaultIfEmpty(""),
+                        signerEmail(s),
                         placementRepo.findAllBySignatureId(s.getId()).collectList())
                         .map(t -> toSigner(s, t.getT1(), t.getT2())))
                 .collectList();
+    }
+
+    /**
+     * The email shown next to a signature: the one recorded at signing time, or (for signatures made before it was
+     * recorded) the member's current login. Guests always have it recorded.
+     */
+    private Mono<String> signerEmail(EvidenceSignature s) {
+        if (s.getSignerEmail() != null && !s.getSignerEmail().isBlank()) {
+            return Mono.just(s.getSignerEmail());
+        }
+        if (s.getSignerId() == null) {
+            return Mono.just("");
+        }
+        return userRepo.findById(s.getSignerId()).map(u -> u.getUsername()).defaultIfEmpty("");
     }
 
     private Signer toSigner(EvidenceSignature s, String email, List<EvidenceSignaturePlacement> placements) {

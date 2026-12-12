@@ -420,6 +420,43 @@ public class EmailService {
         sendEmail(email, requesterName + " asked you to sign " + documentName, html);
     }
 
+    /**
+     * Asks someone outside the organisation to sign a document. They have no account: the button opens a private
+     * signing page for this one document.
+     */
+    public void sendGuestSignatureRequestEmail(String email, String name, String requesterName, String organisationName,
+                                               String documentName, String message, String token,
+                                               java.time.LocalDateTime expiresAt) {
+        if (email == null || token == null) {
+            log.error("Cannot send guest signature request email: missing email or token");
+            return;
+        }
+        String note = message == null || message.isBlank() ? ""
+                : "<p style='background:#f4f4f4;padding:10px;border-radius:4px;'>“" + escapeHtml(message) + "”</p>";
+        String link = frontendUrl.replaceAll("/+$", "") + "/sign/" + token;
+        String expires = expiresAt == null ? ""
+                : "<p>This link works until <b>" + expiresAt.toLocalDate() + "</b>.</p>";
+        String html = String.format("""
+                <html><body style='font-family:Arial,sans-serif;'>
+                  <div style='max-width:600px;margin:auto;padding:20px;border:1px solid #ddd;'>
+                    <h2 style='color:#2c3e50;'>Signature requested</h2>
+                    <p>Hello <b>%s</b>,</p>
+                    <p><b>%s</b> from <b>%s</b> has asked you to sign the document <b>%s</b> on AuditInsight.</p>
+                    %s
+                    <p>You don't need an account. Open the document, add your signature, and confirm with a code
+                       we email to you.</p>
+                    <p><a href='%s'
+                          style='display:inline-block;background:#1e3a8a;color:#fff;padding:10px 18px;
+                                 border-radius:6px;text-decoration:none;font-weight:bold;'>Review &amp; sign</a></p>
+                    %s
+                    <small>This link is personal to you; please don't forward it. If you weren't expecting this
+                       request, you can ignore this email or decline on the signing page.</small>
+                  </div>
+                </body></html>""", escapeHtml(name != null && !name.isBlank() ? name : email), escapeHtml(requesterName),
+                escapeHtml(organisationName), escapeHtml(documentName), note, escapeHtml(link), expires);
+        sendEmail(email, requesterName + " asked you to sign " + documentName, html);
+    }
+
     public void sendSigningVerificationEmail(String email, String name, String documentName, String code) {
         if (email == null) {
             log.error("Cannot send signing verification email: missing email");
@@ -438,6 +475,27 @@ public class EmailService {
                     <small>If you are not signing a document right now, do not share this code and consider changing your password.</small>
                   </div>
                 </body></html>""", escapeHtml(name != null ? name : email), escapeHtml(documentName), code);
+        sendEmail(email, "Your AuditInsight signing code: " + code, html);
+    }
+
+    /** The one-time code a guest (no account) enters to confirm their email before signing. */
+    public void sendGuestSigningCodeEmail(String email, String documentName, String code) {
+        if (email == null) {
+            log.error("Cannot send guest signing code email: missing email");
+            return;
+        }
+        String html = String.format("""
+                <html><body style='font-family:Arial,sans-serif;'>
+                  <div style='max-width:600px;margin:auto;padding:20px;border:1px solid #ddd;'>
+                    <h2 style='color:#2c3e50;'>Confirm it's you before signing</h2>
+                    <p>You are about to sign the document <b>%s</b> on AuditInsight. Enter this code to confirm your email:</p>
+                    <div style='text-align:center;margin:20px;'>
+                      <span style='font-size:2em;letter-spacing:8px;background:#f4f4f4;padding:10px 20px;border-radius:5px;border:1px solid #ccc;'>%s</span>
+                    </div>
+                    <p>This code works for this document only and expires in 10 minutes.</p>
+                    <small>If you are not signing a document right now, do not share this code.</small>
+                  </div>
+                </body></html>""", escapeHtml(documentName), code);
         sendEmail(email, "Your AuditInsight signing code: " + code, html);
     }
 

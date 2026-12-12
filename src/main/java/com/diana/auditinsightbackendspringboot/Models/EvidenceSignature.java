@@ -59,4 +59,8 @@ public class EvidenceSignature {
 
     @Column("signer_user_agent")
     private String signerUserAgent;
+
+    /** The signer's email at signing time. For guests (no signer_id) it is the only identity of the signer. */
+    @Column("signer_email")
+    private String signerEmail;
 }

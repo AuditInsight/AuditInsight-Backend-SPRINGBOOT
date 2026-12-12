@@ -49,15 +49,30 @@ public class AuditTrailService {
      * action itself (signing, downloading, ...) has already happened and must not be undone or blocked by it.
      */
     public Mono<Void> record(Evidence ev, AuditEventType type, User actor, RequestMeta meta, Detail detail) {
+        return save(ev, type, actor == null ? null : actor.getId(), actor == null ? null : actor.getFullName(),
+                meta, detail);
+    }
+
+    /**
+     * Records an event by someone outside the organisation (a guest signer, who has no account). The actor is shown
+     * as "Name (email) — guest".
+     */
+    public Mono<Void> recordGuest(Evidence ev, AuditEventType type, String guestName, String guestEmail,
+                                  RequestMeta meta, Detail detail) {
+        String who = (guestName == null || guestName.isBlank() ? guestEmail : guestName + " (" + guestEmail + ")")
+                + " — guest";
+        return save(ev, type, null, who.length() > 255 ? who.substring(0, 255) : who, meta, detail);
+    }
+
+    private Mono<Void> save(Evidence ev, AuditEventType type, Long actorId, String actorName, RequestMeta meta,
+                            Detail detail) {
         return Mono.defer(() -> {
             EvidenceAuditEvent e = new EvidenceAuditEvent();
             e.setEvidenceId(ev.getId());
             e.setOrganisationId(ev.getOrganisationId());
             e.setEventType(type.name());
-            if (actor != null) {
-                e.setActorId(actor.getId());
-                e.setActorName(actor.getFullName());
-            }
+            e.setActorId(actorId);
+            e.setActorName(actorName);
             RequestMeta m = meta == null ? RequestMeta.NONE : meta;
             e.setIpAddress(m.ip());
             e.setUserAgent(m.userAgent());

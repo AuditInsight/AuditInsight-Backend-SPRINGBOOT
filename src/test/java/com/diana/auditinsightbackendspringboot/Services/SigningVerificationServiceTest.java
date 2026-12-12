@@ -2,6 +2,7 @@ package com.diana.auditinsightbackendspringboot.Services;
 
 import com.diana.auditinsightbackendspringboot.Exceptions.Custom.InvalidRecord;
 import com.diana.auditinsightbackendspringboot.Models.Evidence;
+import com.diana.auditinsightbackendspringboot.Models.SignatureRequest;
 import com.diana.auditinsightbackendspringboot.Models.SigningVerification;
 import com.diana.auditinsightbackendspringboot.Models.User;
 import com.diana.auditinsightbackendspringboot.Repositories.SigningVerificationRepository;
@@ -22,6 +23,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -196,5 +198,70 @@ class SigningVerificationServiceTest {
                 SigningVerificationService.hash(2L, evidenceId, "123456"));
         assertNotEquals(SigningVerificationService.hash(1L, evidenceId, "123456"),
                 SigningVerificationService.hash(1L, UUID.randomUUID(), "123456"));
+    }
+
+    // ── Guests ──────────────────────────────────────────────────────────────────
+
+    private SignatureRequest guestRequest() {
+        SignatureRequest r = new SignatureRequest();
+        r.setId(UUID.randomUUID());
+        r.setEvidenceId(evidenceId);
+        r.setGuestEmail("guest@outside.org");
+        return r;
+    }
+
+    @Test
+    void sendGuestCode_savesCodeOnTheRequestAndEmailsTheGuest() {
+        SignatureRequest req = guestRequest();
+        Evidence ev = new Evidence();
+        ev.setId(evidenceId);
+        ev.setDocumentName("Contract.pdf");
+        when(repo.findFirstBySignatureRequestIdOrderByCreatedAtDesc(req.getId())).thenReturn(Mono.empty());
+        when(repo.countBySignatureRequestIdAndCreatedAtAfter(eq(req.getId()), any())).thenReturn(Mono.just(0L));
+        when(repo.save(any())).thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+
+        StepVerifier.create(service.sendGuestCode(req, ev))
+                .assertNext(sent -> assertEquals("g***@outside.org", sent.sentTo()))
+                .verifyComplete();
+
+        ArgumentCaptor<SigningVerification> saved = ArgumentCaptor.forClass(SigningVerification.class);
+        verify(repo).save(saved.capture());
+        assertEquals(req.getId(), saved.getValue().getSignatureRequestId());
+        assertNull(saved.getValue().getUserId());
+        verify(emailService, timeout(2000)).sendGuestSigningCodeEmail(eq("guest@outside.org"), eq("Contract.pdf"), anyString());
+    }
+
+    @Test
+    void claimGuest_acceptsTheRightCode() {
+        SignatureRequest req = guestRequest();
+        SigningVerification v = new SigningVerification();
+        v.setId(UUID.randomUUID());
+        v.setSignatureRequestId(req.getId());
+        v.setEvidenceId(evidenceId);
+        v.setCodeHash(SigningVerificationService.guestHash(req.getId(), evidenceId, "123456"));
+        v.setCreatedAt(NOW.minusMinutes(1));
+        v.setExpiresAt(NOW.plusMinutes(9));
+        when(repo.findFirstBySignatureRequestIdOrderByCreatedAtDesc(req.getId())).thenReturn(Mono.just(v));
+        when(repo.consumeIfUnused(v.getId(), NOW)).thenReturn(Mono.just(1));
+
+        StepVerifier.create(service.claimGuest(req.getId(), evidenceId, "123456"))
+                .expectNext(v.getId())
+                .verifyComplete();
+    }
+
+    @Test
+    void claimGuest_rejectsAMemberStyleHash() {
+        SignatureRequest req = guestRequest();
+        SigningVerification v = new SigningVerification();
+        v.setId(UUID.randomUUID());
+        v.setSignatureRequestId(req.getId());
+        v.setEvidenceId(evidenceId);
+        v.setCodeHash(SigningVerificationService.hash(userId, evidenceId, "123456"));
+        v.setCreatedAt(NOW.minusMinutes(1));
+        v.setExpiresAt(NOW.plusMinutes(9));
+        when(repo.findFirstBySignatureRequestIdOrderByCreatedAtDesc(req.getId())).thenReturn(Mono.just(v));
+        when(repo.incrementAttempts(v.getId())).thenReturn(Mono.just(1));
+
+        expectError(service.claimGuest(req.getId(), evidenceId, "123456"), "Incorrect code");
     }
 }
