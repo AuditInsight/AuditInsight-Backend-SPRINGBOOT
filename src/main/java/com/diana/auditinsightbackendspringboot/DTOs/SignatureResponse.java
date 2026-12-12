@@ -19,4 +19,7 @@ public class SignatureResponse {
     private LocalDateTime signedAt;
     // true when someone asked this person to sign; false when they signed on their own initiative
     private boolean requested;
+    // Guest signers (outside the organisation) have no signerId; signerEmail identifies them.
+    private boolean guest;
+    private String signerEmail;
 }

@@ -405,6 +405,8 @@ public class SignatureService {
         r.setSignatureImage(s.getSignatureImage());
         r.setSignedAt(s.getSignedAt());
         r.setRequested(s.getRequestId() != null);
+        r.setGuest(s.getSignerId() == null);
+        r.setSignerEmail(s.getSignerEmail());
         return r;
     }
 
@@ -422,6 +424,9 @@ public class SignatureService {
         r.setStatus(q.getStatus());
         r.setCreatedAt(q.getCreatedAt());
         r.setRespondedAt(q.getRespondedAt());
+        r.setGuest(q.isGuest());
+        r.setGuestEmail(q.getGuestEmail());
+        r.setExpiresAt(q.getExpiresAt());
         return r;
     }
 }

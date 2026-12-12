@@ -22,4 +22,8 @@ public class SignatureRequestResponse {
     private SignatureRequestStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime respondedAt;
+    // Guest requests (someone outside the organisation): requestedUserId is null.
+    private boolean guest;
+    private String guestEmail;
+    private LocalDateTime expiresAt;
 }
