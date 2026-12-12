@@ -104,6 +104,14 @@ Allowed website origins (CORS) are set in `cors.allowed-origins` in `src/main/re
 - `POST /api/evidence/{id}/signatures` signs a document after a one-time email code (`/signatures/verification-code`).
 - `POST /api/evidence/{id}/signature-requests` asks active members of the same organisation to sign. Each one gets an email with a **Log in to sign** button.
 - `GET /api/signature-requests/pending` lists what the logged-in user has been asked to sign, and `POST /api/signature-requests/{id}/decline` declines a request.
+- `POST /api/signature-requests/{id}/cancel` withdraws a pending request (the sender or the organisation owner).
+
+### Guest signing (people outside the organisation)
+- Any active member can ask someone outside the organisation to sign: send `guests: [{ "email", "name" }]` to `POST /api/evidence/{id}/signature-requests`. An email that belongs to an active member becomes a normal member request instead.
+- The guest gets an email with a **Review & sign** button to `<FRONTEND_URL>/sign/{token}`. The link works for 14 days and needs no account. Only the SHA-256 of the token is stored.
+- Public endpoints under `/api/public/guest-signing/{token}`: `GET` (details and state), `GET /document` (the PDF to sign), `POST /verification-code`, `POST /sign`, `POST /decline`, `GET /signed-copy`.
+- Before signing, the guest confirms their email with a 6-digit code, the same as members. Signing is refused if the link expired or was cancelled, or if the organisation currently has no platform access.
+- Guest signatures are stored with `signer_email` and no `signer_id`. Their actions appear in the document's activity history as "Name (email) — guest".
 
 ### Payments
 - **MTN Mobile Money (pawaPay):** checkout creates a deposit, and the customer approves the MTN prompt on their phone. The result arrives at the callback `POST /api/subscriptions/webhooks/pawapay`, which must be set as the deposit callback URL in the pawaPay dashboard (`https://api.auditinsight.tech/api/subscriptions/webhooks/pawapay`). The callback is only a trigger: the status is always re-checked with pawaPay before a subscription is activated.
